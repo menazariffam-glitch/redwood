@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.4</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.5</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4539,14 +4539,11 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     window.__deptVis = function () { return window.__deptKeys.slice(); };
     buildCards(sections);
     window.__periodAll = true;
-    var ac = document.getElementById('assignCard');
-    if (ac) ac.style.display = 'none';
     everyoneSees();
     readOnly();
     if (window.__app && window.__app.setMonths) window.__app.setMonths(months);
-    chipsBuild(months);
-    chipsWatch();
-    [0, 250, 800].forEach(function (ms) { setTimeout(chipsApply, ms); });
+    syncSelects(months);
+    [0, 200, 600, 1500, 3000].forEach(function (ms) { setTimeout(function () { syncSelects(months); }, ms); });
     var st = document.getElementById('importStatus');
     if (st) st.textContent = 'Live from this venue\'s own workbook: ' + months.length + (months.length === 1 ? ' period sheet' : ' period sheets') + '.';
     var dc = document.getElementById('dataCard');
@@ -4596,6 +4593,47 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
         window.__data.__periodHooked = 1;
       }
     } catch (e) {}
+  }
+
+
+  /* The Month and Day dropdowns are filled once, when the page starts, from a month
+     list that is still empty for a period venue. Fill them here from the venue's own
+     period sheets, keep the chosen day, and nudge the page to redraw from them. */
+  function syncSelects(months) {
+    var ms = document.getElementById('monthSel'), ds = document.getElementById('daySel');
+    if (!ms || !ds || !months || !months.length) return;
+    var mi = parseInt(ms.value, 10);
+    if (isNaN(mi) || mi < 0 || mi >= months.length) mi = 0;
+    ms.innerHTML = '';
+    for (var i = 0; i < months.length; i++) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = months[i].label;
+      ms.appendChild(o);
+    }
+    ms.value = String(mi);
+    var mo = months[mi];
+    var want = parseInt(ds.value, 10);
+    if (isNaN(want) || want < 1 || want > mo.days) {
+      var now = new Date();
+      var todayIdx = (mo.y === now.getFullYear() && mo.m === now.getMonth() + 1)
+        ? (now.getDate() - (mo.startDay || 1) + 1) : 1;
+      want = (todayIdx >= 1 && todayIdx <= mo.days) ? todayIdx : 1;
+    }
+    ds.innerHTML = '';
+    for (var d = 1; d <= mo.days; d++) {
+      var o2 = document.createElement('option');
+      o2.value = String(d);
+      var wd = (mo.wd && mo.wd[d - 1]) ? mo.wd[d - 1] : '';
+      var num = (mo.dayNums && mo.dayNums[d - 1]) ? mo.dayNums[d - 1] : d;
+      o2.textContent = wd ? (wd + ' ' + num) : String(num);
+      ds.appendChild(o2);
+    }
+    ds.value = String(want);
+    if (ms.__rwSynced === months.length && ds.__rwDay === String(want)) return;
+    ms.__rwSynced = months.length;
+    ds.__rwDay = String(want);
+    try { ms.dispatchEvent(new Event('change', { bubbles: true })); } catch (e0) {}
   }
 
   /* ---- shift-code chips: tap a code to see who is on it that day ---- */
