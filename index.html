@@ -2,6 +2,26 @@
 <html lang="en" dir="ltr" data-theme="light">
 <head>
 <meta charset="utf-8">
+<script>
+/* Red wood: this page shares its address (menazariffam-glitch.github.io) with the
+   other project, and browsers keep one store per address, not per page. Everything
+   this project saves therefore lives under its own prefix, so a session, a name,
+   a roster or an alert cached by the other project can never be read here. */
+(function(){
+  try{
+    var P='rw:', real=window.localStorage;
+    var shim={
+      getItem:function(k){ try{ return real.getItem(P+k); }catch(e){ return null; } },
+      setItem:function(k,v){ try{ real.setItem(P+k,String(v)); }catch(e){} },
+      removeItem:function(k){ try{ real.removeItem(P+k); }catch(e){} },
+      clear:function(){ try{ var d=[],i,k; for(i=0;i<real.length;i++){ k=real.key(i); if(k&&k.indexOf(P)===0) d.push(k); } for(i=0;i<d.length;i++) real.removeItem(d[i]); }catch(e){} },
+      key:function(n){ try{ var c=0,i,k; for(i=0;i<real.length;i++){ k=real.key(i); if(k&&k.indexOf(P)===0){ if(c===n) return k.slice(P.length); c++; } } }catch(e){} return null; }
+    };
+    Object.defineProperty(shim,'length',{get:function(){ try{ var c=0,i,k; for(i=0;i<real.length;i++){ k=real.key(i); if(k&&k.indexOf(P)===0) c++; } return c; }catch(e){ return 0; } }});
+    Object.defineProperty(window,'localStorage',{configurable:true,get:function(){ return shim; }});
+  }catch(e){}
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b6b5f">
 <link rel="manifest" href="manifest.webmanifest">
