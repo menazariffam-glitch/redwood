@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.18</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.19</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -3720,6 +3720,7 @@ function whoBtn(txt,on,fn){var b=w("button","chip",txt);b.type="button";b.setAtt
 function whoInDept(nm){for(var k in deptSel)if(deptSel.hasOwnProperty(k)&&deptSel[k]&&secMap&&secMap[k]&&secMap[k].indexOf(nm)>=0)return true;return false}
 function whoRender(){
   var box=y("alertWho");if(!box)return;
+  try{ if(!secMap)secMap={}; if(!secRaw)secRaw=secMap; rwMerge(secMap,secRaw); }catch(e0){}
   var keys=Object.keys(deptSel).sort();
   var counts=secMap?rwDepts().map(function(d){return d+"="+((secMap[d]||[]).length)}).join(","):"?";
   var sig=JSON.stringify([a,keys,counts,whoQ,whoMsg]);
