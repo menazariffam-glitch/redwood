@@ -774,7 +774,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.2</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.3</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4517,6 +4517,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     everyoneSees();
     readOnly();
     if (window.__app && window.__app.setMonths) window.__app.setMonths(months);
+    chipsBuild(months);
+    chipsWatch();
+    [0, 250, 800].forEach(function (ms) { setTimeout(chipsApply, ms); });
     var st = document.getElementById('importStatus');
     if (st) st.textContent = 'Live from this venue\'s own workbook: ' + months.length + (months.length === 1 ? ' period sheet' : ' period sheets') + '.';
     var dc = document.getElementById('dataCard');
@@ -4566,6 +4569,118 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
         window.__data.__periodHooked = 1;
       }
     } catch (e) {}
+  }
+
+  /* ---- shift-code chips: tap a code to see who is on it that day ---- */
+  var chips = {codes: [], on: {}};
+
+  function periodCodes(months) {
+    var seen = {}, out = [];
+    (months || []).forEach(function (mo) {
+      (mo.sections || []).forEach(function (sec) {
+        (mo[sec.key] || []).forEach(function (row) {
+          String(row[1] || '').split(',').forEach(function (c) {
+            c = txt(c);
+            if (!c || c === '0' || /^(V|X|S)$/i.test(c)) return;
+            if (!seen[c]) { seen[c] = 1; out.push(c); }
+          });
+        });
+      });
+    });
+    function num(c) { return /^\d+$/.test(c) ? parseInt(c, 10) : null; }
+    out.sort(function (a, b) {
+      var na = num(a), nb = num(b);
+      if (na !== null && nb !== null) return na - nb;
+      if (na !== null) return -1;
+      if (nb !== null) return 1;
+      return a < b ? -1 : (a > b ? 1 : 0);
+    });
+    return out;
+  }
+
+  function chipsBar() {
+    var area = document.getElementById('listsArea');
+    if (!area || !area.parentNode) return null;
+    var bar = document.getElementById('rwCodeBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'rwCodeBar';
+      bar.className = 'chips';
+      bar.style.margin = '0 0 10px';
+      area.parentNode.insertBefore(bar, area);
+    }
+    return bar;
+  }
+
+  function chipsBuild(months) {
+    chips.codes = periodCodes(months);
+    chips.on = {};
+    var bar = chipsBar();
+    if (!bar) return;
+    bar.innerHTML = '';
+    chips.codes.forEach(function (code) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kchip';
+      b.dataset.code = code;
+      b.setAttribute('aria-pressed', 'false');
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = code;
+      var c = document.createElement('span'); c.className = 'c'; c.textContent = '0';
+      b.appendChild(k); b.appendChild(c);
+      b.addEventListener('click', function () {
+        var cd = this.dataset.code;
+        if (chips.on[cd]) delete chips.on[cd]; else chips.on[cd] = 1;
+        this.setAttribute('aria-pressed', chips.on[cd] ? 'true' : 'false');
+        chipsApply();
+      });
+      bar.appendChild(b);
+    });
+    chipsApply();
+  }
+
+  function chipsApply() {
+    var area = document.getElementById('listsArea');
+    if (!area) return;
+    var sel = [];
+    for (var k in chips.on) if (chips.on[k]) sel.push(k);
+    var counts = {};
+    var cards = area.querySelectorAll('section.card');
+    for (var i = 0; i < cards.length; i++) {
+      var ul = cards[i].querySelector('ul.list');
+      if (!ul) continue;
+      var shown = 0;
+      for (var j = 0; j < ul.children.length; j++) {
+        var li = ul.children[j];
+        if (!li || (li.className && String(li.className).indexOf('empty') > -1)) continue;
+        var badge = li.querySelector('.badge');
+        var code = badge ? txt(badge.textContent) : '';
+        if (code) counts[code] = (counts[code] || 0) + 1;
+        var vis = !sel.length || sel.indexOf(code) > -1;
+        li.style.display = vis ? '' : 'none';
+        if (vis) shown++;
+      }
+      var cnt = cards[i].querySelector('.count');
+      if (cnt) cnt.textContent = String(shown);
+    }
+    var bar = document.getElementById('rwCodeBar');
+    if (bar) {
+      for (var q = 0; q < bar.children.length; q++) {
+        var el = bar.children[q].querySelector('.c');
+        if (el) el.textContent = String(counts[bar.children[q].dataset.code] || 0);
+      }
+    }
+  }
+
+  function chipsWatch() {
+    var area = document.getElementById('listsArea');
+    if (!area || area.__rwWatch) return;
+    area.__rwWatch = 1;
+    var t = null;
+    var obs = new MutationObserver(function () {
+      if (t) clearTimeout(t);
+      t = setTimeout(function () { t = null; chipsApply(); }, 80);
+    });
+    obs.observe(area, {childList: true, subtree: true});
   }
 
   var tries = 0;
