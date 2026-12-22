@@ -762,7 +762,7 @@ body.rw-install-on{padding-top:0}
     </div>
     <button id="gateBtn" type="button">Sign in</button>
     <div id="gateErr" class="gate-err" role="alert"></div>
-    <button id="suOpen" type="button" class="gatelink">New here? Use your company's staff code</button>
+    <button id="suOpen" type="button" class="gatelink">New here? Use your staff code or your manager code</button>
     <div id="suBox" style="display:none;text-align:left;margin-top:10px">
       <div id="suTitle" class="gatehint" style="font-weight:800;margin-bottom:8px">Enter your company's staff code</div>
       <div id="suStepCode">
@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.10</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.11</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4983,11 +4983,11 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     msg('Checking the code...');
     api('joincode', { code: code }).then(function (r) {
       if (!r || !r.ok) { msg((r && r.error) || 'That code did not work.'); return; }
-      if (r.role !== 'staff') { msg('That is the manager code - sign in with your name and password instead.'); return; }
+      if (r.role !== 'staff' && r.role !== 'admin') { msg('That code did not work.'); return; }
       company = r.company || '';
       names = r.names || [];
       var hint = el('suTitle');
-      if (hint) hint.textContent = company + ' - pick your name';
+      if (hint) hint.textContent = company + (r.role === 'admin' ? ' - manager code: pick your name' : ' - pick your name');
       setStep('name');
       paintNames(names, '');
       try { el('suFind').focus(); } catch (e) {}
