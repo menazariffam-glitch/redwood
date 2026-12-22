@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.14</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.15</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4901,7 +4901,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
    out of that company's roster, confirms it is him, and sets his own password.
    The server does the claiming, so a name can only ever be taken once. */
 (function () {
-  var step = 'code', picked = '', company = '';
+  var step = 'code', picked = '', company = '', isAdminCode = false;
   function el(id) { return document.getElementById(id); }
   function show(id, on) { var e = el(id); if (e) e.style.display = on ? '' : 'none'; }
   function msg(t) { var e = el('suMsg'); if (e) e.textContent = t || ''; }
@@ -4986,6 +4986,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       if (!r || !r.ok) { msg((r && r.error) || 'That code did not work.'); return; }
       if (r.role !== 'staff' && r.role !== 'admin') { msg('That code did not work.'); return; }
       company = r.company || '';
+      isAdminCode = (r.role === 'admin');
+      if (isAdminCode) { var fnd = el('suFind'); if (fnd) fnd.placeholder = 'Type your name (it does not have to be in the list)'; }
       names = r.names || [];
       var hint = el('suTitle');
       if (hint) hint.textContent = company + (r.role === 'admin' ? ' - manager code: pick your name' : ' - pick your name');
@@ -4996,7 +4998,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
   function submit() {
     if (step === 'code') return loadCode();
-    if (step === 'name') { msg(picked ? '' : 'Pick your name from the list.'); if (picked) { setStep('confirm'); paintConfirm(); } return; }
+    if (step === 'name') { var typed = String((el('suFind') || {}).value || '').replace(/\s+/g, ' ').replace(/^ | $/g, ''); if (isAdminCode && typed.length >= 3) picked = typed; msg(picked ? '' : 'Pick your name from the list.'); if (picked) { setStep('confirm'); paintConfirm(); } return; }
     if (step === 'confirm') { setStep('pass'); try { el('suPass').focus(); } catch (e) {} return; }
     if (step === 'pass') {
       var p1 = String((el('suPass') || {}).value || ''), p2 = String((el('suPass2') || {}).value || '');
