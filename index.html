@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.8</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.9</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -5001,14 +5001,16 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var p1 = String((el('suPass') || {}).value || ''), p2 = String((el('suPass2') || {}).value || '');
       if (p1.length < 6) { msg('The password needs at least 6 characters.'); return; }
       if (p1 !== p2) { msg('The two passwords are not the same.'); return; }
+      var useCode = String((el('suCode') || {}).value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       msg('Making your account...');
-      api('joinclaim', { code: String((el('suCode') || {}).value || '').replace(/\s+/g, '').toUpperCase(), name: picked, pass: p1 })
+      api('joinclaim', { code: useCode, name: picked, pass: p1 })
         .then(function (r) {
           if (!r || !r.ok) { msg((r && r.error) || 'Could not make the account.'); return; }
           /* signed in: drop the code and the password into the card and let the app sign in */
-          var gname = el('gateName'), gpass = el('gatePass'), gbtn = el('gateBtn');
+          var gname = el('gateName'), gpass = el('gatePass'), gbtn = el('gateBtn'), gcode = el('gateCode');
           if (gname) gname.value = picked;
           if (gpass) gpass.value = p1;
+          if (gcode) gcode.value = useCode;
           closeBox();
           if (gbtn) gbtn.click();
         }).catch(function (e) { msg('Could not reach the server. ' + String(e && e.message || e)); });
