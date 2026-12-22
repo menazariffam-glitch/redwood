@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.19</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.20</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -3965,7 +3965,7 @@ function A(){
   i.account().then(function(r){
     var nm=r&&(r.person||r.name)||f(),pl=r&&r.people||[];
     L=nm;e&&(e.textContent=L);
-    if(pl.length){k=pl;pkSave(L,pl);pkFill(L,pl)}
+    if(!pl.length&&window.__rwNames&&window.__rwNames.length){pl=window.__rwNames.slice();} if(pl.length){k=pl;pkSave(L,pl);pkFill(L,pl)}
     pkNote("");
     try{S()}catch(e){}
   }).catch(function(){
