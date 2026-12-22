@@ -801,7 +801,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.5</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.6</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4506,8 +4506,40 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var el = document.getElementById(k + 'List');
       if (el && el.closest) { var card = el.closest('section'); if (card) card.style.display = 'none'; }
     });
+    var groups = window.__dealerGroups || [];
+    var inGroup = {};
+    groups.forEach(function (g) { inGroup[g.sec.key] = 1; });
+    var madeDealer = false;
     sections.forEach(function (sec) {
       if (document.getElementById(sec.key + 'List')) return;
+      if (inGroup[sec.key]) {
+        /* one Dealer card, the five sheet blocks as groups inside it */
+        if (madeDealer) return;
+        madeDealer = true;
+        var dcard = document.createElement('section');
+        dcard.className = 'card';
+        dcard.id = 'rwDealerCard';
+        var dh = document.createElement('h2');
+        dh.appendChild(document.createTextNode('Dealer '));
+        var dc = document.createElement('span');
+        dc.className = 'count'; dc.id = 'dealerCount'; dc.textContent = '0';
+        dh.appendChild(dc);
+        dcard.appendChild(dh);
+        groups.forEach(function (g) {
+          var gh = document.createElement('h3');
+          gh.className = 'rwgrp';
+          gh.style.cssText = 'margin:10px 0 2px;font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--muted);text-transform:uppercase';
+          gh.appendChild(document.createTextNode('Dealer ' + g.letter));
+          var gc = document.createElement('span');
+          gc.className = 'count'; gc.id = g.sec.key + 'Count'; gc.style.display = 'none'; gc.textContent = '0';
+          gh.appendChild(gc);
+          var gul = document.createElement('ul');
+          gul.className = 'list'; gul.id = g.sec.key + 'List';
+          dcard.appendChild(gh); dcard.appendChild(gul);
+        });
+        area.appendChild(dcard);
+        return;
+      }
       var card = document.createElement('section');
       card.className = 'card';
       var h2 = document.createElement('h2');
@@ -4520,6 +4552,27 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       card.appendChild(h2); card.appendChild(ul);
       area.appendChild(card);
     });
+    /* the Dealer card's own number is the five groups added up */
+    var sum = function () {
+      var total = 0;
+      (window.__dealerGroups || []).forEach(function (g) {
+        var c = document.getElementById(g.sec.key + 'Count');
+        var n = c ? parseInt(c.textContent, 10) : 0;
+        if (isFinite(n)) total += n;
+      });
+      var out = document.getElementById('dealerCount');
+      if (out) out.textContent = String(total);
+    };
+    var t = null;
+    var area2 = document.getElementById('listsArea');
+    if (area2 && !area2.__rwSum) {
+      area2.__rwSum = 1;
+      new MutationObserver(function () {
+        if (t) clearTimeout(t);
+        t = setTimeout(function () { t = null; sum(); }, 60);
+      }).observe(area2, { childList: true, subtree: true, characterData: true });
+    }
+    [0, 200, 600].forEach(function (ms) { setTimeout(sum, ms); });
   }
 
   function readOnly() {
@@ -4529,14 +4582,50 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     try { window.__app.seesAllSections = function () { return !!token(); }; } catch (e) {}
   }
 
+  /* The app shows one "Dealer" department; the sheet keeps Dealer A..E as separate
+     blocks. So the app's department list merges the five into one Dealer, while the
+     Day screen still draws them as five groups inside that one card. */
+  var DEALER = /^dealer\s+([a-e])$/i;
+
+  function shapeSections(sections) {
+    var app = [], render = [], groups = [];
+    for (var i = 0; i < sections.length; i++) {
+      var sec = sections[i], m = DEALER.exec(sec.label || '');
+      if (m) {
+        groups.push({ letter: m[1].toUpperCase(), sec: sec });
+        render.push(sec.key);
+      } else {
+        app.push([sec.key, sec.label, sec.label]);
+        render.push(sec.key);
+      }
+    }
+    if (groups.length) {
+      var at = 0;
+      for (var k = 0; k < app.length; k++) if (app[k][0] === 'dealergirls') { at = k; break; }
+      app.splice(at, 0, ['dealer', 'Dealer', 'Dealer']);
+    }
+    return { app: app, render: render, groups: groups };
+  }
+
+  function mergeDealer(month, groups) {
+    if (!groups.length) return;
+    var rows = [];
+    groups.forEach(function (g) { (month[g.sec.key] || []).forEach(function (r) { rows.push(r); }); });
+    month.dealer = rows;
+  }
+
   function apply(months) {
     var sections = (months[0] && months[0].sections) || [];
-    window.__depts = sections.map(function (s) { return [s.key, s.label, s.label]; });
-    window.__deptKeys = window.__depts.map(function (d) { return d[0]; });
+    var shape = shapeSections(sections);
+    window.__dealerGroups = shape.groups;
+    for (var mi = 0; mi < months.length; mi++) mergeDealer(months[mi], shape.groups);
+    window.__depts = shape.app;
+    window.__deptKeys = shape.render;
     window.__deptLabel = function (k) { for (var i = 0; i < window.__depts.length; i++) if (window.__depts[i][0] === k) return window.__depts[i][1]; return k; };
     window.__deptRole = window.__deptLabel;
     window.__deptKeyOf = function (v) { var t = txt(v); for (var i = 0; i < window.__depts.length; i++) if (window.__depts[i][0] === t || window.__depts[i][1] === t) return window.__depts[i][0]; return ''; };
     window.__deptVis = function () { return window.__deptKeys.slice(); };
+    window.__deptLabelOf = function (k) { for (var i = 0; i < shape.app.length; i++) if (shape.app[i][0] === k) return shape.app[i][1]; return k; };
     buildCards(sections);
     window.__periodAll = true;
     everyoneSees();
