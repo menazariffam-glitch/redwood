@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Companies</title>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --text:#0f172a; --muted:#5b6577; --line:#dfe4ec;
+    --accent:#0b6b5f; --accent-ink:#ffffff; --chipbg:#ffffff; --bad:#b3261e; --good:#0b6b5f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 14px 60px}
+  h1{font-size:22px;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:13px;font-weight:700}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+  label{display:block;font-size:13px;font-weight:800;color:var(--muted);margin:10px 0 4px}
+  input{width:100%;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--chipbg);color:var(--text);
+        font:inherit;padding:0 12px}
+  button{font:inherit;font-weight:800;border-radius:12px;border:1px solid var(--line);background:var(--chipbg);color:var(--text);
+         min-height:44px;padding:0 14px;cursor:pointer}
+  button.go{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);width:100%;min-height:50px;margin-top:14px}
+  button.mini{min-height:38px;padding:0 11px;font-size:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:800;letter-spacing:.12em}
+  .pill{display:inline-block;font-size:12px;font-weight:800;border-radius:999px;padding:3px 9px;border:1px solid var(--line)}
+  .pill.ok{color:var(--good);border-color:var(--good)}
+  .pill.off{color:var(--bad);border-color:var(--bad)}
+  .err{color:var(--bad);font-size:13px;font-weight:700;margin-top:10px;min-height:18px}
+  .hint{color:var(--muted);font-size:13px;margin-top:6px}
+  .co{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  .co h2{font-size:17px;margin:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  @media (max-width:520px){ .grid2{grid-template-columns:1fr} }
+  .lbl{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Companies</h1>
+  <div class="sub" id="whoLine">Owner page</div>
+
+  <div class="card" id="loginCard">
+    <label for="pw">Owner password</label>
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Password">
+    <button class="go" id="inBtn" type="button">Open</button>
+    <div class="err" id="loginErr"></div>
+  </div>
+
+  <div id="listWrap" style="display:none">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div>
+          <div class="lbl">Your companies</div>
+          <div class="sub" id="countLine"></div>
+        </div>
+        <button class="mini" id="addOpen" type="button">+ Add a company</button>
+      </div>
+      <div id="addBox" style="display:none;border-top:1px solid var(--line);margin-top:12px;padding-top:6px">
+        <label for="coName">Company name</label>
+        <input id="coName" type="text" placeholder="e.g. Nile Towers" autocomplete="off">
+        <label for="coSheet">Its roster sheet link</label>
+        <input id="coSheet" type="text" placeholder="paste the Google Sheets link" autocomplete="off" spellcheck="false">
+        <label for="coUntil">Paid until (leave empty for no end date)</label>
+        <input id="coUntil" type="date">
+        <div class="row">
+          <button class="mini" id="addSave" type="button">Create the company</button>
+          <button class="mini" id="addCancel" type="button">Cancel</button>
+        </div>
+        <div class="err" id="addErr"></div>
+      </div>
+    </div>
+    <div id="companies"></div>
+    <div class="hint" style="margin-top:14px">
+      The admin code makes its holder that company's general manager: inside the app he adds and
+      removes his own team and sets each person's date. Staff sign up with the staff code and pick
+      their own name from the roster. When a company's end date passes, or you switch it off,
+      everyone in it is locked out.
+    </div>
+    <div class="row" style="margin-top:12px"><button class="mini" id="outBtn" type="button">Sign out</button></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var EP = 'https://script.google.com/macros/s/AKfycbynGikkThHzSfdBzT4lI7726_Ka4fITteaF30r1nucFxZVaBxBXYWmttMTo-P38unG_/exec';
+  var key = '';
+  var companies = [];
+
+  function el(id) { return document.getElementById(id); }
+  function err(id, t) { var e = el(id); if (e) e.textContent = t || ''; }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
+
+  function jsonp(url) {
+    return new Promise(function (res, rej) {
+      var name = '__co' + Math.floor(Math.random() * 1e9), sc = document.createElement('script'), done = false;
+      function clean() { try { delete window[name]; } catch (e) { window[name] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
+      var tm = setTimeout(function () { if (done) return; done = true; clean(); rej(new Error('timeout')); }, 25000);
+      window[name] = function (d) { if (done) return; done = true; clearTimeout(tm); clean(); res(d); };
+      sc.onerror = function () { if (done) return; done = true; clearTimeout(tm); clean(); rej(new Error('load failed')); };
+      sc.src = url + '&callback=' + name;
+      document.head.appendChild(sc);
+    });
+  }
+  function api(action, params) {
+    if (!EP || EP.indexOf('__RW') === 0) return Promise.reject(new Error('this page is not connected to the server yet'));
+    var q = EP + '?action=' + action + '&key=' + encodeURIComponent(key);
+    for (var k in (params || {})) if (params.hasOwnProperty(k)) q += '&' + k + '=' + encodeURIComponent(params[k]);
+    return jsonp(q);
+  }
+
+  function when(iso) {
+    if (!iso) return 'no end date';
+    return iso;
+  }
+  function statusOf(co) {
+    if (String(co.active).toLowerCase() === 'no') return { cls: 'off', text: 'switched off' };
+    if (co.closed) return { cls: 'off', text: 'expired' };
+    return { cls: 'ok', text: 'active' };
+  }
+
+  function paint() {
+    var box = el('companies');
+    box.innerHTML = '';
+    el('countLine').textContent = companies.length ? (companies.length + (companies.length === 1 ? ' company' : ' companies')) : 'none yet';
+    companies.forEach(function (co) {
+      var st = statusOf(co);
+      var d = document.createElement('div');
+      d.className = 'card co';
+      d.innerHTML =
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+          '<h2>' + esc(co.name) + '</h2>' +
+          '<span class="pill ' + st.cls + '">' + st.text + '</span>' +
+        '</div>' +
+        '<div class="sub" style="margin-top:2px">' + esc(co.venue) + ' &middot; ' + co.accounts + ' account' + (co.accounts === 1 ? '' : 's') +
+          ' &middot; until ' + esc(when(co.admin_until)) + '</div>' +
+        '<div class="grid2">' +
+          '<div><div class="lbl">Admin code (general manager)</div><div class="code">' + (co.admin_code ? esc(co.admin_code) : 'none yet') + '</div></div>' +
+          '<div><div class="lbl">Staff code</div><div class="code">' + (co.staff_code ? esc(co.staff_code) : 'none yet') + '</div></div>' +
+        '</div>' +
+        '<div class="row">' +
+          '<button class="mini" data-act="until">Change end date</button>' +
+          '<button class="mini" data-act="toggle">' + (String(co.active).toLowerCase() === 'no' ? 'Switch back on' : 'Switch off') + '</button>' +
+          '<button class="mini" data-act="codes">New codes</button>' +
+          '<button class="mini" data-act="copy">Copy both codes</button>' +
+          '<button class="mini" data-act="del" style="color:var(--bad);border-color:var(--bad)">Delete</button>' +
+        '</div>' +
+        '<div class="err" data-err="1"></div>';
+      var fail = function (t) { var e = d.querySelector('[data-err]'); if (e) e.textContent = t || ''; };
+      d.querySelector('[data-act="until"]').addEventListener('click', function () {
+        var v = prompt('Paid until which date? (YYYY-MM-DD, empty for no end date)', co.admin_until || '');
+        if (v === null) return;
+        v = String(v).trim();
+        api('ownerset', { venue: co.venue, until: v }).then(function (r) {
+          if (!r || !r.ok) return fail((r && r.error) || 'could not save');
+          load();
+        }).catch(function (e) { fail(String(e.message || e)); });
+      });
+      d.querySelector('[data-act="toggle"]').addEventListener('click', function () {
+        var off = String(co.active).toLowerCase() === 'no';
+        api('ownerset', { venue: co.venue, active: off ? 'yes' : 'no' }).then(function (r) {
+          if (!r || !r.ok) return fail((r && r.error) || 'could not save');
+          load();
+        }).catch(function (e) { fail(String(e.message || e)); });
+      });
+      d.querySelector('[data-act="codes"]').addEventListener('click', function () {
+        if (!confirm('New codes for ' + co.name + '? The old ones stop working at once.')) return;
+        api('ownerset', { venue: co.venue, newcodes: '1' }).then(function (r) {
+          if (!r || !r.ok) return fail((r && r.error) || 'could not save');
+          load();
+        }).catch(function (e) { fail(String(e.message || e)); });
+      });
+      d.querySelector('[data-act="del"]').addEventListener('click', function () {
+        if (!confirm('Delete ' + co.name + ' for good? Its accounts are removed with it.')) return;
+        api('ownerset', { venue: co.venue, del: '1' }).then(function (r) {
+          if (!r || !r.ok) return fail((r && r.error) || 'could not delete');
+          load();
+        }).catch(function (e) { fail(String(e.message || e)); });
+      });
+      d.querySelector('[data-act="copy"]').addEventListener('click', function () {
+        var t = co.name + '\nadmin code: ' + co.admin_code + '\nstaff code: ' + co.staff_code + '\napp: ' + location.origin + '/redwood/';
+        try { navigator.clipboard.writeText(t); fail('Copied.'); } catch (e) { fail(t); }
+      });
+      box.appendChild(d);
+    });
+  }
+
+  function load() {
+    return api('ownerlist').then(function (r) {
+      if (!r || !r.ok) { err('loginErr', (r && r.error) || 'signed out'); return false; }
+      companies = r.companies || [];
+      el('loginCard').style.display = 'none';
+      el('listWrap').style.display = '';
+      paint();
+      return true;
+    });
+  }
+
+  function signIn() {
+    var p = String((el('pw') || {}).value || '');
+    if (!p) { err('loginErr', 'Type the owner password.'); return; }
+    err('loginErr', 'Checking...');
+    api('ownerin', { pass: p }).then(function (r) {
+      if (!r || !r.ok) { err('loginErr', (r && r.error) || 'Wrong password.'); return; }
+      key = r.key;
+      try { sessionStorage.setItem('co.key', key); } catch (e) {}
+      el('pw').value = '';
+      load();
+    }).catch(function (e) { err('loginErr', 'Could not reach the server. ' + String(e.message || e)); });
+  }
+
+  function addCompany() {
+    var name = String((el('coName') || {}).value || '').trim();
+    var sheet = String((el('coSheet') || {}).value || '').trim();
+    var until = String((el('coUntil') || {}).value || '').trim();
+    if (!name) { err('addErr', 'Type the company name.'); return; }
+    if (!sheet) { err('addErr', 'Paste the company\'s roster sheet link - the staff pick their names from it.'); return; }
+    err('addErr', 'Creating...');
+    api('owneradd', { name: name, workbook: sheet, until: until }).then(function (r) {
+      if (!r || !r.ok) { err('addErr', (r && r.error) || 'could not create it'); return; }
+      el('coName').value = ''; el('coSheet').value = ''; el('coUntil').value = '';
+      el('addBox').style.display = 'none';
+      err('addErr', '');
+      load().then(function () {
+        var c = r.company || {};
+        alert('Created ' + c.name + '\n\nAdmin code: ' + c.admin_code + '\nStaff code: ' + c.staff_code + '\n\nGive the admin code to the company\'s general manager and the staff code to the staff.');
+      });
+    }).catch(function (e) { err('addErr', 'Could not reach the server. ' + String(e.message || e)); });
+  }
+
+  function boot() {
+    el('inBtn').addEventListener('click', signIn);
+    el('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); signIn(); } });
+    el('addOpen').addEventListener('click', function () { var b = el('addBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; });
+    el('addCancel').addEventListener('click', function () { el('addBox').style.display = 'none'; err('addErr', ''); });
+    el('addSave').addEventListener('click', addCompany);
+    el('outBtn').addEventListener('click', function () {
+      key = '';
+      try { sessionStorage.removeItem('co.key'); } catch (e) {}
+      el('listWrap').style.display = 'none';
+      el('loginCard').style.display = '';
+    });
+    try { key = String(sessionStorage.getItem('co.key') || ''); } catch (e) {}
+    if (key) load().then(function (ok) { if (!ok) { el('loginCard').style.display = ''; } });
+    try { el('pw').focus(); } catch (e) {}
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
