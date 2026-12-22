@@ -803,7 +803,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.24</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.25</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4590,9 +4590,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
         return orig.apply(window.__app.grid, arguments);
       };
       window.__app.grid.__rwEditHooked = 1;
-      api("whoami", {}).then(function (r) {
-        if (r && r.ok && r.edit === true) { window.__rwCanEdit = true; try { window.__app.dayRefresh && window.__app.dayRefresh(); } catch (e1) {} }
-      }).catch(function () {});
+      var pick = function (r) { if (r && r.ok && (r.edit === true || r.grid === true)) { window.__rwCanEdit = true; try { window.__app.dayRefresh && window.__app.dayRefresh(); } catch (e1) {} } };
+      api("me", {}).then(pick).catch(function () {});
+      api("whoami", {}).then(pick).catch(function () {});
     } catch (e) {}
   }
   function everyoneSees() {
