@@ -804,7 +804,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.34</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.35</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4750,7 +4750,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
        current period to today's; put the reader's period back on the app itself so
        the Day field and the date line are built from that period, not from today */
     try { showPeriod(window.__rwPeriodIdx, true); } catch (_qx) {}
-    cover(true);
+    cover('hide');
     [0, 200, 600, 1500, 3000].forEach(function (ms) { setTimeout(function () { syncSelects(months); }, ms); });
     var st = document.getElementById('importStatus');
     if (st) st.textContent = 'Live from this venue\'s own workbook: ' + months.length + (months.length === 1 ? ' period sheet' : ' period sheets') + '.';
@@ -4771,6 +4771,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (!isPeriodVenue() || !token()) return Promise.resolve(false);
     if (state.loading) return state.promise;
     state.loading = true;
+    try { cover('loading'); } catch (eC1) {}
     /* always ask: a period created a minute ago must appear at once, and a stale
        list would show an existing period as one that still has to be created */
     state.promise = api('tabs').then(function (r) { return r; }).then(function (r) {
@@ -4804,7 +4805,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       return true;
     }).catch(function (e) {
       state.err = String((e && e.message) || e);
-      try { cover(false, state.err); } catch (eC) {}
+      try { cover('error', state.err); } catch (eC) {}
       return false;
     }).then(function (ok) { state.loading = false; state.promise = null; return ok; });
     return state.promise;
@@ -4894,21 +4895,23 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   /* one period drives the screens: the Month band, the day columns and the save.
      i is the index in the venue's own period list. */
   var _showing = false;
-  function cover(ok, err) {
+  function cover(mode, err) {
     var el = document.getElementById('rwLoad');
     if (!el) return;
-    if (ok) { el.style.display = 'none'; return; }
     var m = document.getElementById('rwLoadMsg');
-    if (m) m.textContent = "This venue's schedule could not be loaded" + (err ? ' (' + err + ')' : '') + '.';
-    if (!el.querySelector('button')) {
-      var b = document.createElement('button');
-      b.textContent = 'Try again';
-      b.addEventListener('click', function () {
-        var m2 = document.getElementById('rwLoadMsg');
-        if (m2) m2.textContent = 'Loading\u2026';
-        load();
-      });
-      el.appendChild(b);
+    var btn = el.querySelector('button');
+    if (mode === 'hide') { el.style.display = 'none'; return; }
+    if (mode === 'error') {
+      if (m) m.textContent = "This venue's schedule could not be loaded" + (err ? ' (' + err + ')' : '') + '.';
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.textContent = 'Try again';
+        btn.addEventListener('click', function () { cover('loading'); load(); });
+        el.appendChild(btn);
+      }
+    } else {
+      if (m) m.textContent = 'Loading\u2026';
+      if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
     }
     el.style.display = 'flex';
   }
@@ -5104,6 +5107,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (!isPeriodVenue()) return;
     noBuiltin();
     hookRefresh();
+    if (!token()) { try { cover('hide'); } catch (eC0) {} }
     if (!window.__rwKeepTimer) window.__rwKeepTimer = setInterval(keep, 1500);
     if (token() && !state.loaded) { load(); return; }
     if (tries++ < 90) setTimeout(boot, 2000);
