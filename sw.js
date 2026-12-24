@@ -1,5 +1,5 @@
 /* Red wood - Schedule & Training: offline shell */
-var CACHE = "redwood-1.0.35-1";
+var CACHE = "redwood-1.0.37-1";
 var ASSETS = ["./", "./index.html", "./manifest.webmanifest",
   "./croupier-icon-192.png", "./croupier-icon-512.png", "./croupier-apple-touch-180.png"];
 

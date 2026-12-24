@@ -727,6 +727,13 @@ body.rw-install-on{padding-top:0}
 #rwInstall #rwiNo{background:transparent;color:#f6e7c6;border-color:transparent;font-size:22px;line-height:1;padding:2px 8px}
 </style>
 <style id="mgsecstyle">#gridBody .mgdate{color:#e8c76a;font:inherit;font-size:1em;font-weight:inherit;letter-spacing:normal;direction:ltr;unicode-bidi:isolate;text-align:center;white-space:nowrap;margin-inline-start:10px;margin-inline-end:10px;flex:1 1 auto}#gridBody .mgbh .mgdate{color:#e8c76a}#gridBody .mgblock{margin-top:20px}#gridBody .mgblock:first-child{margin-top:0}#gridBody .mgbh{background:#1F3864;color:#fff;font-weight:800;letter-spacing:.2px;padding:9px 12px;border-radius:10px;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between}#gridBody .mgbh span,#gridBody .mgbh .count{color:#fff}#gridBody .mgbh .count{background:rgba(255,255,255,.18);border-radius:999px;padding:1px 9px;font-weight:700}</style>
+<style id="rwstripstyle">/* the day strip is the picked period's own days: all of them, in rows, so a
+   14-day period shows 18..31 or 1..14 at once instead of a scrolled window */
+#dayStrip{flex-wrap:wrap;overflow:visible}
+#dayStrip .dchip{flex:1 1 calc((100% - 36px)/7);min-width:0;min-height:52px;padding:4px 2px}
+#dayStrip .dchip .n{font-size:16px}
+#dayStrip .dchip .w{font-size:10px}
+</style>
 </head>
 <body class="locked">
 <div id="rwInstall" role="region" aria-label="Install this app">
@@ -804,7 +811,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.35</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.37</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4433,7 +4440,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   var PERIOD = /^(\d{1,2})\s+([A-Za-z]{3})\s*-\s*(\d{1,2})\s+([A-Za-z]{3})$/;
   var MON = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
   var WD = /^(SUN|MON|TUE|WED|THU|FRI|SAT)$/i;
-  var state = {loading:false, loaded:false, err:''};
+  var state = {loading:false, loaded:false, err:'', step:''};
+  var painted = false;
+  var CACHE_KEY = 'rw.periods.v1';
   var lastMonths = null;
   var pickedLabel = '';
   window.__rwState = state;
@@ -4461,7 +4470,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var sc = document.createElement('script');
       var done = false;
       function clean() { try { delete window[name]; } catch (e) { window[name] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
-      var timer = setTimeout(function () { if (done) return; done = true; clean(); reject(new Error('timeout')); }, 25000);
+      var timer = setTimeout(function () { if (done) return; done = true; clean(); reject(new Error('timeout')); }, 15000);
       window[name] = function (data) { if (done) return; done = true; clearTimeout(timer); clean(); resolve(data); };
       sc.onerror = function () { if (done) return; done = true; clearTimeout(timer); clean(); reject(new Error('load')); };
       sc.src = url + '&callback=' + name;
@@ -4688,6 +4697,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     window.__deptKeyOf = function (v) { var t = txt(v); for (var i = 0; i < window.__depts.length; i++) if (window.__depts[i][0] === t || window.__depts[i][1] === t) return window.__depts[i][0]; return ''; };
     window.__deptVis = function () { return window.__deptKeys.slice(); };
     window.__deptLabelOf = function (k) { for (var i = 0; i < shape.app.length; i++) if (shape.app[i][0] === k) return shape.app[i][1]; return k; };
+    painted = true;
     buildCards(sections);
     window.__rwNames = (function(){var seen={},out=[];(months||[]).forEach(function(mo){(mo.sections||[]).forEach(function(sec){(mo[sec.key]||[]).forEach(function(r){var n=txt(r[0]);if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;out.push(n);}});});});out.sort();return out;})();
     window.__periodAll = true; window.__rwSecMap = (function(){var m={}; (months||[]).forEach(function(mo){ (mo.sections||[]).forEach(function(sec){ var lab=String(sec.label||""); if(/^dealer\s+[a-e]$/i.test(lab)) lab="Dealer"; var arr=m[lab]||(m[lab]=[]); (mo[sec.key]||[]).forEach(function(r){ var n=txt(r[0]); if(n && arr.indexOf(n)<0) arr.push(n); }); }); }); return m; })();
@@ -4767,23 +4777,34 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     return (parseInt(a.label, 10) || 1) - (parseInt(b.label, 10) || 1);
   }
 
-  function load() {
+  function load(opts) {
+    var silent = !!(opts && opts.silent);
     if (!isPeriodVenue() || !token()) return Promise.resolve(false);
     if (state.loading) return state.promise;
     state.loading = true;
-    try { cover('loading'); } catch (eC1) {}
+    state.step = 'asking the server for the period list';
+    try { if (silent && painted) cover('hide'); else cover('loading'); } catch (eC1) {}
     /* always ask: a period created a minute ago must appear at once, and a stale
        list would show an existing period as one that still has to be created */
     state.promise = api('tabs').then(function (r) { return r; }).then(function (r) {
       if (!r || !r.ok) throw new Error((r && r.error) || 'tabs');
       var names = (r.tabs || []).filter(function (n) { return PERIOD.test(n); });
       if (!names.length) throw new Error('none');
+      state.step = 'reading ' + names.length + ' period ' + (names.length === 1 ? 'tab' : 'tabs');
       /* one slow or failed tab must not empty the whole month list: each tab is
          read on its own, and the ones that failed are tried once more */
+      var partial = [];
       function readTab(n) {
         return api('sheet', {sheet: n, range: 'A1:AZ400'}).then(function (x) {
           var rows = (x && x.table && x.table.rows) || [];
-          return parsePeriod(n, rows);
+          var one = parsePeriod(n, rows);
+          if (one) {
+            partial.push(one);
+            /* the first period to arrive is enough to open the screen: paint it now
+               and let the rest follow behind */
+            try { apply(partial.slice().sort(byStart)); } catch (eP) {}
+          }
+          return one;
         });
       }
       return Promise.all(names.map(function (n) {
@@ -4800,12 +4821,14 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     }).then(function (months) {
       months = months.filter(Boolean).sort(byStart);
       if (!months.length) throw new Error('none');
-      state.loaded = true; state.err = '';
+      state.loaded = true; state.err = ''; state.step = '';
       apply(months);
+      writeCache(months);
       return true;
     }).catch(function (e) {
       state.err = String((e && e.message) || e);
-      try { cover('error', state.err); } catch (eC) {}
+      state.step = '';
+      try { if (!(silent && painted)) cover('error', state.err); } catch (eC) {}
       return false;
     }).then(function (ok) { state.loading = false; state.promise = null; return ok; });
     return state.promise;
@@ -4912,8 +4935,40 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     } else {
       if (m) m.textContent = 'Loading\u2026';
       if (btn && btn.parentNode) btn.parentNode.removeChild(btn);
+      shownAt = Date.now();
+      startTick();
     }
     el.style.display = 'flex';
+  }
+
+  /* say what the wait is for, and how long it has been, instead of a spinner that
+     never explains itself */
+  var shownAt = 0, tickTimer = null;
+  function startTick() {
+    if (tickTimer) return;
+    tickTimer = setInterval(function () {
+      var el = document.getElementById('rwLoad');
+      if (!el || el.style.display === 'none') return;
+      var m = document.getElementById('rwLoadMsg');
+      if (!m) return;
+      var secs = Math.round((Date.now() - shownAt) / 1000);
+      m.textContent = 'Loading\u2026' + (state.step ? ' \u2014 ' + state.step : '') + (secs >= 6 ? ' (' + secs + 's)' : '');
+    }, 1000);
+  }
+
+  /* the last good period list, so the next open paints at once and refreshes behind it */
+  function readCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var c = JSON.parse(raw);
+      if (!c || !c.months || !c.months.length) return null;
+      if (Date.now() - (c.at || 0) > 7 * 86400000) return null;
+      return c.months;
+    } catch (e) { return null; }
+  }
+  function writeCache(months) {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), months: months })); } catch (e) {}
   }
 
   function showPeriod(i, keepDay) {
@@ -5087,7 +5142,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
        back; this keeps this venue's periods in charge of every screen */
     noBuiltin();
     hookRefresh();
-    if (!state.loaded && !state.loading && token()) { try { load(); } catch (e9) {} }
+    if (!state.loaded && !state.loading && token()) { try { load({ silent: painted }); } catch (e9) {} }
     if (state.loaded && lastMonths) {
       var ms = document.getElementById('monthSel'), ds = document.getElementById('daySel');
       if (ms && !ms.options.length) { try { syncSelects(lastMonths); } catch (e0) {} }
@@ -5108,8 +5163,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     noBuiltin();
     hookRefresh();
     if (!token()) { try { cover('hide'); } catch (eC0) {} }
+    if (!painted && token()) {
+      var cached = readCache();
+      if (cached) { try { apply(cached); state.loaded = true; cover('hide'); } catch (eCC) {} }
+    }
     if (!window.__rwKeepTimer) window.__rwKeepTimer = setInterval(keep, 1500);
-    if (token() && !state.loaded) { load(); return; }
+    if (token() && !state.loaded) { load({ silent: painted }); return; }
     if (tries++ < 90) setTimeout(boot, 2000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
