@@ -804,7 +804,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.30</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.31</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4707,10 +4707,10 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (_msEl && !_msEl.__rwPick) {
       _msEl.__rwPick = 1;
       _msEl.addEventListener('change', function () {
+        if (_showing) return;
         var _i = parseInt(_msEl.value, 10);
         if (!isFinite(_i)) _i = 0;
         showPeriod(_i);
-        [400, 1400].forEach(function (ms) { setTimeout(function () { try { window.__rwL && window.__rwL(); } catch (_pe4) {} }, ms); });
       });
     }
     if (_keepLabel) {
@@ -4863,18 +4863,28 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
   /* one period drives the screens: the Month band, the day columns and the save.
      i is the index in the venue's own period list. */
+  var _showing = false;
   function showPeriod(i) {
     var months = lastMonths || [];
     if (!(i >= 0 && i < months.length)) return false;
     window.__rwPeriodIdx = i;
     pickedLabel = months[i].label;
     var ms = document.getElementById('monthSel');
-    if (ms) { try { ms.value = String(i); } catch (e0) {} }
     var ds = document.getElementById('daySel');
-    if (ds) { try { ds.value = '1'; } catch (e1) {} }
-    try { window.__app && window.__app.dayRefresh && window.__app.dayRefresh(); } catch (e2) {}
+    /* the app's own month and day fields drive the Day screen, so set them the way
+       the app expects and let its listener re-read the period; never switch tabs */
+    _showing = true;
+    try {
+      if (ms) {
+        ms.value = String(i);
+        ms.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (ds) {
+        ds.value = '1';
+        ds.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    } catch (e0) {} finally { _showing = false; }
     try { window.__rwL && window.__rwL(); } catch (e3) {}
-    try { window.__app && window.__app.show && window.__app.show('grid'); } catch (e4) {}
     return true;
   }
   window.__rwShowPeriod = showPeriod;
