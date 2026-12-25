@@ -734,6 +734,7 @@ body.rw-install-on{padding-top:0}
 #dayStrip .dchip .n{font-size:16px}
 #dayStrip .dchip .w{font-size:10px}
 </style>
+<style id="rwnotestyle">.rwnote{margin:8px 2px 2px;padding:10px 12px;border-radius:12px;background:#fdecea;border:1px solid #f3c2bd;color:#8b1d1d;font:600 14px/1.4 system-ui,sans-serif;display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rwnote button{padding:8px 14px;border-radius:10px;border:0;background:#8b1d1d;color:#fff;font:600 14px system-ui,sans-serif;cursor:pointer}</style>
 </head>
 <body class="locked">
 <div id="rwInstall" role="region" aria-label="Install this app">
@@ -811,7 +812,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.39</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.40</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -852,6 +853,7 @@ body.rw-install-on{padding-top:0}
     <label class="field"><span>Month</span><select id="monthSel" aria-label="Month"></select></label>
     <label class="field"><span>Day</span><select id="daySel" aria-label="Day"></select></label>
   </div>
+  <div id="rwNote" class="rwnote" style="display:none"></div>
   <div class="dayhead" id="dayHead"></div>
   <div class="strip" id="dayStrip" role="tablist" aria-label="Days of the month"></div>
 
@@ -4683,7 +4685,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   }
 
   function apply(months) {
-    var sections = (months[0] && months[0].sections) || [];
+    var _shaped = null;
+    for (var _si = 0; _si < months.length; _si++) { if (months[_si] && !months[_si].failed && (months[_si].sections || []).length) { _shaped = months[_si]; break; } }
+    var sections = (_shaped && _shaped.sections) || [];
     var shape = shapeSections(sections);
     window.__dealerGroups = shape.groups;
     for (var mi = 0; mi < months.length; mi++) mergeDealer(months[mi], shape.groups);
@@ -4794,6 +4798,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       /* one slow or failed tab must not empty the whole month list: each tab is
          read on its own, and the ones that failed are tried once more */
       var partial = [];
+      var failed = {};
       function readTab(n) {
         return api('sheet', {sheet: n, range: 'A1:AZ400'}).then(function (x) {
           var rows = (x && x.table && x.table.rows) || [];
@@ -4817,13 +4822,28 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
           for (var w = 0; w < missing.length; w++) if (second[w]) first[missing[w]] = second[w];
           return first;
         });
+      }).then(function (list) {
+        /* a tab that would not read is still a period of this venue: keep it in the
+           list so the reader can pick it and be told why it is empty */
+        for (var z = 0; z < names.length; z++) {
+          if (!list[z]) {
+            failed[names[z]] = 1;
+            var _pm = PERIOD.exec(names[z]) || [];
+            var _sm = MON[String(_pm[2] || '').toLowerCase()] || 1;
+            list[z] = { label: names[z], y: yearFor(_sm, parseInt(_pm[1], 10) || 1), m: _sm, days: 0, sections: [], failed: true };
+          }
+        }
+        return list;
       });
     }).then(function (months) {
       months = months.filter(Boolean).sort(byStart);
       if (!months.length) throw new Error('none');
       state.loaded = true; state.err = ''; state.step = '';
       apply(months);
-      writeCache(months);
+      writeCache(months.filter(function (m) { return !m.failed; }));
+      var bad = months.filter(function (m) { return m.failed; }).map(function (m) { return m.label; });
+      if (bad.length) note('Could not read ' + bad.join(', ') + ' from the workbook - tap Try again.', true);
+      else note('');
       return true;
     }).catch(function (e) {
       state.err = String((e && e.message) || e);
@@ -4971,9 +4991,37 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), months: months })); } catch (e) {}
   }
 
+  /* a period that is not loaded, or a pick that lands nowhere, must say so instead
+     of doing nothing */
+  function note(msg, retry) {
+    var el = document.getElementById('rwNote');
+    if (!el) return;
+    if (!msg) { el.style.display = 'none'; el.innerHTML = ''; return; }
+    el.innerHTML = '';
+    var sp = document.createElement('span');
+    sp.textContent = msg;
+    el.appendChild(sp);
+    if (retry) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = 'Try again';
+      b.addEventListener('click', function () { note(''); load(); });
+      el.appendChild(b);
+    }
+    el.style.display = 'flex';
+  }
+
   function showPeriod(i, keepDay) {
     var months = lastMonths || [];
-    if (!(i >= 0 && i < months.length)) return false;
+    if (!(i >= 0 && i < months.length)) {
+      note('That period is not loaded yet - tap Try again.', true);
+      return false;
+    }
+    if (months[i].failed) {
+      note('"' + months[i].label + '" could not be read from the workbook - tap Try again.', true);
+      return false;
+    }
+    note('');
     window.__rwPeriodIdx = i;
     pickedLabel = months[i].label;
     var ms = document.getElementById('monthSel');
