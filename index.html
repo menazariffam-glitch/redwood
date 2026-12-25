@@ -812,7 +812,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.40</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.41</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4444,7 +4444,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
   var WD = /^(SUN|MON|TUE|WED|THU|FRI|SAT)$/i;
   var state = {loading:false, loaded:false, err:'', step:''};
   var painted = false;
-  var CACHE_KEY = 'rw.periods.v1';
+  var CACHE_KEY = 'rw.periods.v2';
   var lastMonths = null;
   var pickedLabel = '';
   window.__rwState = state;
@@ -4850,7 +4850,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       state.step = '';
       try { if (!(silent && painted)) cover('error', state.err); } catch (eC) {}
       return false;
-    }).then(function (ok) { state.loading = false; state.promise = null; return ok; });
+    }).then(function (ok) { state.loading = false; state.promise = null; state.lastTry = Date.now(); return ok; });
     return state.promise;
   }
   window.__period = {load: load, state: function () { return state; }, parse: parsePeriod, api: api};
@@ -4903,9 +4903,12 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       ds.appendChild(o2);
     }
     ds.value = String(want);
-    if (ms.__rwSynced === months.length && ds.__rwDay === String(want)) return;
-    ms.__rwSynced = months.length;
-    ds.__rwDay = String(want);
+    /* the redraw is keyed on the period's own day numbers, not on how many
+       periods there are: when a tab's day row changes in the workbook the Day
+       field and the strip must be rebuilt even though the list itself did not move */
+    var sig = [months.length, mo.label, want, (mo.dayNums || []).join(','), (mo.wd || []).join(',')].join('|');
+    if (ms.__rwSig === sig) return;
+    ms.__rwSig = sig;
     try { ms.dispatchEvent(new Event('change', { bubbles: true })); } catch (e0) {}
   }
 
@@ -5190,7 +5193,8 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
        back; this keeps this venue's periods in charge of every screen */
     noBuiltin();
     hookRefresh();
-    if (!state.loaded && !state.loading && token()) { try { load({ silent: painted }); } catch (e9) {} }
+    /* a read that failed is retried on a slow cadence, never in a tight loop */
+    if (!state.loaded && !state.loading && token() && (Date.now() - (state.lastTry || 0) > 15000)) { try { load({ silent: painted }); } catch (e9) {} }
     if (state.loaded && lastMonths) {
       var ms = document.getElementById('monthSel'), ds = document.getElementById('daySel');
       if (ms && !ms.options.length) { try { syncSelects(lastMonths); } catch (e0) {} }
@@ -5210,10 +5214,26 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     if (!isPeriodVenue()) return;
     noBuiltin();
     hookRefresh();
+    /* coming back to the app, or back online, re-reads the workbook silently so a
+       change made in the sheet shows up without a reload */
+    if (!window.__rwVisHook) {
+      window.__rwVisHook = 1;
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden || !token() || state.loading) return;
+        try { load({ silent: true }); } catch (eV) {}
+      });
+      window.addEventListener('online', function () {
+        if (!token() || state.loading) return;
+        try { load({ silent: true }); } catch (eO) {}
+      });
+    }
     if (!token()) { try { cover('hide'); } catch (eC0) {} }
     if (!painted && token()) {
       var cached = readCache();
-      if (cached) { try { apply(cached); state.loaded = true; cover('hide'); } catch (eCC) {} }
+      /* the stored list is only a first paint: it is never treated as loaded, so
+         the read below always runs and an edit made in the workbook reaches the
+         screen on the next open without anyone clearing anything */
+      if (cached) { try { apply(cached); cover('hide'); } catch (eCC) {} }
     }
     if (!window.__rwKeepTimer) window.__rwKeepTimer = setInterval(keep, 1500);
     if (token() && !state.loaded) { load({ silent: painted }); return; }
