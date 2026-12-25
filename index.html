@@ -812,7 +812,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.42</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.43</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4472,7 +4472,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var sc = document.createElement('script');
       var done = false;
       function clean() { try { delete window[name]; } catch (e) { window[name] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
-      var timer = setTimeout(function () { if (done) return; done = true; clean(); reject(new Error('timeout')); }, 15000);
+      var timer = setTimeout(function () { if (done) return; done = true; clean(); reject(new Error('timeout')); }, 25000);
       window[name] = function (data) { if (done) return; done = true; clearTimeout(timer); clean(); resolve(data); };
       sc.onerror = function () { if (done) return; done = true; clearTimeout(timer); clean(); reject(new Error('load')); };
       sc.src = url + '&callback=' + name;
@@ -4857,7 +4857,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       var partial = [];
       var failed = {};
       function readTab(n) {
-        return api('sheet', {sheet: n, range: 'A1:AZ400'}).then(function (x) {
+        return api('sheet', {sheet: n, range: 'A1:P400'}).then(function (x) {
           var rows = (x && x.table && x.table.rows) || [];
           var one = parsePeriod(n, rows);
           if (one) {
@@ -4906,6 +4906,9 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
       state.err = String((e && e.message) || e);
       state.step = '';
       try { if (!(silent && painted)) cover('error', state.err); } catch (eC) {}
+      /* a copy is on screen and the workbook could not be re-read: say so rather
+         than leave stale numbers looking current */
+      if (silent && painted) { try { note('Could not re-read the workbook just now - showing the saved copy. Tap Try again.', true); } catch (eN) {} }
       return false;
     }).then(function (ok) { state.loading = false; state.promise = null; state.lastTry = Date.now(); return ok; });
     return state.promise;
