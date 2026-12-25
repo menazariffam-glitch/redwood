@@ -812,7 +812,7 @@ body.rw-install-on{padding-top:0}
 </div>
 
 <header class="app-bar">
-  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.41</div></div></div></div>
+  <div class="grow"><h1>Schedule &amp; Training</h1><div class="subrow"><div class="venuename" id="venueName"></div><div class="subend"><button class="guidebtn" id="guideBtn" type="button">User guide</button><div class="sub" id="monthLabel">v1.0.42</div></div></div></div>
   <button class="icon-btn" id="langBtn" type="button" aria-label="العربية" title="العربية">&#1593;</button>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode">&#9790;</button>
 </header>
@@ -4558,6 +4558,62 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     return month;
   }
 
+  /* A period tab that nobody has filled yet has no code on any day, so every
+     section on the Day screen would read "No one" and there would be no name to
+     tap: the reader could not put the first shift into a new period at all. When a
+     section has nobody on the chosen day, list that section's own people from the
+     period with a dash instead of a code, so the roster is there to work from. */
+  function rosterFallback() {
+    var area = document.getElementById('listsArea');
+    if (!area || !lastMonths) return;
+    var mo = lastMonths[window.__rwPeriodIdx];
+    if (!mo || mo.failed) return;
+    var chips = document.querySelectorAll('#codeChips .kchip');
+    for (var c = 0; c < chips.length; c++) {
+      if (chips[c].getAttribute('aria-pressed') === 'true') return;  /* a shift filter is on */
+    }
+    var uls = area.querySelectorAll('ul.list');
+    for (var i = 0; i < uls.length; i++) {
+      var ul = uls[i];
+      var id = String(ul.id || '');
+      if (!/List$/.test(id)) continue;
+      var key = id.slice(0, -4);
+      var people = mo[key];
+      if (!people || !people.length) continue;
+      var empties = ul.querySelectorAll('li.empty');
+      if (!empties.length || ul.children.length !== 1) continue;
+      ul.innerHTML = '';
+      for (var j = 0; j < people.length; j++) {
+        var li = document.createElement('li');
+        var nm = document.createElement('span');
+        nm.className = 'nm';
+        nm.textContent = people[j][0];
+        var bd = document.createElement('span');
+        bd.className = 'badge';
+        bd.textContent = '\u2014';
+        bd.style.color = 'var(--muted)';
+        bd.style.background = 'var(--line)';
+        li.appendChild(nm);
+        li.appendChild(bd);
+        ul.appendChild(li);
+      }
+      var cnt = document.getElementById(key + 'Count');
+      if (cnt) cnt.textContent = String(people.length);
+    }
+  }
+  function hookLists() {
+    var area = document.getElementById('listsArea');
+    if (!area || area.__rwRoster) return;
+    area.__rwRoster = 1;
+    var t = null;
+    try {
+      new MutationObserver(function () {
+        if (t) clearTimeout(t);
+        t = setTimeout(function () { t = null; try { rosterFallback(); } catch (eR) {} }, 40);
+      }).observe(area, { childList: true, subtree: true });
+    } catch (eM) {}
+  }
+
   function buildCards(sections) {
     var area = document.getElementById('listsArea');
     if (!area) return;
@@ -4703,6 +4759,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
     window.__deptLabelOf = function (k) { for (var i = 0; i < shape.app.length; i++) if (shape.app[i][0] === k) return shape.app[i][1]; return k; };
     painted = true;
     buildCards(sections);
+    hookLists();
     window.__rwNames = (function(){var seen={},out=[];(months||[]).forEach(function(mo){(mo.sections||[]).forEach(function(sec){(mo[sec.key]||[]).forEach(function(r){var n=txt(r[0]);if(n&&!seen[n.toLowerCase()]){seen[n.toLowerCase()]=1;out.push(n);}});});});out.sort();return out;})();
     window.__periodAll = true; window.__rwSecMap = (function(){var m={}; (months||[]).forEach(function(mo){ (mo.sections||[]).forEach(function(sec){ var lab=String(sec.label||""); if(/^dealer\s+[a-e]$/i.test(lab)) lab="Dealer"; var arr=m[lab]||(m[lab]=[]); (mo[sec.key]||[]).forEach(function(r){ var n=txt(r[0]); if(n && arr.indexOf(n)<0) arr.push(n); }); }); }); return m; })();
     /* a refresh re-applies the months; keep the period the reader picked */
